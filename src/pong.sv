@@ -34,11 +34,11 @@ module pong_top (
     localparam int V_VISIBLE = 480;
     localparam int BALL_SIZE = 10;
     localparam int BALL_SPEED = 4;
-    localparam int PADDLE_W = 96;
-    localparam int PADDLE_H = 12;
+    localparam int PADDLE_LENGTH = 96;
+    localparam int PADDLE_THICKNESS = 12;
     localparam int PADDLE_SPEED = 6;
-    localparam int P2_Y = 24;
-    localparam int P1_Y = 444;
+    localparam int P1_X = 24;
+    localparam int P2_X = H_VISIBLE - P1_X - PADDLE_THICKNESS;
     localparam int WIN_SCORE = 10;
 
     typedef enum logic [1:0] {
@@ -59,10 +59,10 @@ module pong_top (
 
     screen_t screen;
     screen_t screen_next;
-    logic [9:0] p1_x;
-    logic [9:0] p2_x;
-    logic [9:0] p1_x_next;
-    logic [9:0] p2_x_next;
+    logic [9:0] p1_y;
+    logic [9:0] p2_y;
+    logic [9:0] p1_y_next;
+    logic [9:0] p2_y_next;
     logic signed [10:0] ball_x;
     logic signed [10:0] ball_y;
     logic signed [10:0] ball_x_next;
@@ -113,8 +113,8 @@ module pong_top (
 
     always_comb begin
         screen_next = screen;
-        p1_x_next = p1_x;
-        p2_x_next = p2_x;
+        p1_y_next = p1_y;
+        p2_y_next = p2_y;
         ball_x_next = ball_x;
         ball_y_next = ball_y;
         ball_dx_next = ball_dx;
@@ -132,60 +132,60 @@ module pong_top (
         if (screen == SCREEN_START) begin
             if (start_down) begin
                 screen_next = SCREEN_PLAY;
-                p1_x_next = (H_VISIBLE - PADDLE_W) / 2;
-                p2_x_next = (H_VISIBLE - PADDLE_W) / 2;
+                p1_y_next = (V_VISIBLE - PADDLE_LENGTH) / 2;
+                p2_y_next = (V_VISIBLE - PADDLE_LENGTH) / 2;
                 ball_x_next = (H_VISIBLE - BALL_SIZE) / 2;
                 ball_y_next = (V_VISIBLE - BALL_SIZE) / 2;
                 ball_dx_next = BALL_SPEED;
-                ball_dy_next = BALL_SPEED;
+                ball_dy_next = BALL_SPEED / 2;
                 p1_score_next = 4'd0;
                 p2_score_next = 4'd0;
                 winner_next = 2'd0;
             end
         end else if (screen == SCREEN_PLAY) begin
             if (!SW[5]) begin
-                p1_x_next = move_paddle(p1_x, SW[1], SW[2]);
-                p2_x_next = move_paddle(p2_x, SW[8], SW[9]);
+                p1_y_next = move_paddle(p1_y, SW[1], SW[2]);
+                p2_y_next = move_paddle(p2_y, SW[8], SW[9]);
 
-                if (bx <= 0) begin
-                    bx = 0;
-                    bdx = BALL_SPEED;
-                end else if (bx >= H_VISIBLE - BALL_SIZE) begin
-                    bx = H_VISIBLE - BALL_SIZE;
-                    bdx = -BALL_SPEED;
+                if (by <= 0) begin
+                    by = 0;
+                    bdy = -ball_dy;
+                end else if (by >= V_VISIBLE - BALL_SIZE) begin
+                    by = V_VISIBLE - BALL_SIZE;
+                    bdy = -ball_dy;
                 end
 
-                if ((ball_dy < 0) && (ball_y >= P2_Y + PADDLE_H) && (by <= P2_Y + PADDLE_H) &&
-                    ((bx + BALL_SIZE) >= p2_x_next) && (bx <= (p2_x_next + PADDLE_W))) begin
-                    by = P2_Y + PADDLE_H;
-                    bdy = BALL_SPEED;
-                    bdx = paddle_angle(bx + (BALL_SIZE / 2), p2_x_next);
-                end else if ((ball_dy < 0) && (by <= 0)) begin
-                    scored = 1'b1;
-                    p1_score_next = p1_score + 4'd1;
-                    ball_x_next = (H_VISIBLE - BALL_SIZE) / 2;
-                    ball_y_next = (V_VISIBLE - BALL_SIZE) / 2;
-                    ball_dx_next = ball_dx;
-                    ball_dy_next = BALL_SPEED;
-                    if ((p1_score + 4'd1) >= WIN_SCORE) begin
-                        screen_next = SCREEN_GAME_OVER;
-                        winner_next = 2'd1;
-                    end
-                end else if ((ball_dy > 0) && ((ball_y + BALL_SIZE) <= P1_Y) && ((by + BALL_SIZE) >= P1_Y) &&
-                             ((bx + BALL_SIZE) >= p1_x_next) && (bx <= (p1_x_next + PADDLE_W))) begin
-                    by = P1_Y - BALL_SIZE;
-                    bdy = -BALL_SPEED;
-                    bdx = paddle_angle(bx + (BALL_SIZE / 2), p1_x_next);
-                end else if ((ball_dy > 0) && (by >= V_VISIBLE - BALL_SIZE)) begin
+                if ((ball_dx < 0) && (ball_x >= P1_X + PADDLE_THICKNESS) && (bx <= P1_X + PADDLE_THICKNESS) &&
+                    ((by + BALL_SIZE) >= p1_y_next) && (by <= (p1_y_next + PADDLE_LENGTH))) begin
+                    bx = P1_X + PADDLE_THICKNESS;
+                    bdx = BALL_SPEED;
+                    bdy = paddle_angle(by + (BALL_SIZE / 2), p1_y_next);
+                end else if ((ball_dx < 0) && (bx <= 0)) begin
                     scored = 1'b1;
                     p2_score_next = p2_score + 4'd1;
                     ball_x_next = (H_VISIBLE - BALL_SIZE) / 2;
                     ball_y_next = (V_VISIBLE - BALL_SIZE) / 2;
-                    ball_dx_next = ball_dx;
-                    ball_dy_next = -BALL_SPEED;
+                    ball_dx_next = BALL_SPEED;
+                    ball_dy_next = bdy[4:0];
                     if ((p2_score + 4'd1) >= WIN_SCORE) begin
                         screen_next = SCREEN_GAME_OVER;
                         winner_next = 2'd2;
+                    end
+                end else if ((ball_dx > 0) && ((ball_x + BALL_SIZE) <= P2_X) && ((bx + BALL_SIZE) >= P2_X) &&
+                             ((by + BALL_SIZE) >= p2_y_next) && (by <= (p2_y_next + PADDLE_LENGTH))) begin
+                    bx = P2_X - BALL_SIZE;
+                    bdx = -BALL_SPEED;
+                    bdy = paddle_angle(by + (BALL_SIZE / 2), p2_y_next);
+                end else if ((ball_dx > 0) && (bx >= H_VISIBLE - BALL_SIZE)) begin
+                    scored = 1'b1;
+                    p1_score_next = p1_score + 4'd1;
+                    ball_x_next = (H_VISIBLE - BALL_SIZE) / 2;
+                    ball_y_next = (V_VISIBLE - BALL_SIZE) / 2;
+                    ball_dx_next = -BALL_SPEED;
+                    ball_dy_next = bdy[4:0];
+                    if ((p1_score + 4'd1) >= WIN_SCORE) begin
+                        screen_next = SCREEN_GAME_OVER;
+                        winner_next = 2'd1;
                     end
                 end
 
@@ -202,19 +202,19 @@ module pong_top (
     always_ff @(posedge CLOCK_50) begin
         if (reset_down) begin
             screen <= SCREEN_START;
-            p1_x <= (H_VISIBLE - PADDLE_W) / 2;
-            p2_x <= (H_VISIBLE - PADDLE_W) / 2;
+            p1_y <= (V_VISIBLE - PADDLE_LENGTH) / 2;
+            p2_y <= (V_VISIBLE - PADDLE_LENGTH) / 2;
             ball_x <= (H_VISIBLE - BALL_SIZE) / 2;
             ball_y <= (V_VISIBLE - BALL_SIZE) / 2;
             ball_dx <= BALL_SPEED;
-            ball_dy <= BALL_SPEED;
+            ball_dy <= BALL_SPEED / 2;
             p1_score <= 4'd0;
             p2_score <= 4'd0;
             winner <= 2'd0;
         end else if (new_frame) begin
             screen <= screen_next;
-            p1_x <= p1_x_next;
-            p2_x <= p2_x_next;
+            p1_y <= p1_y_next;
+            p2_y <= p2_y_next;
             ball_x <= ball_x_next;
             ball_y <= ball_y_next;
             ball_dx <= ball_dx_next;
@@ -230,8 +230,8 @@ module pong_top (
         .pixel_y(pixel_y),
         .active_video(active_video),
         .screen(screen),
-        .p1_x(p1_x),
-        .p2_x(p2_x),
+        .p1_y(p1_y),
+        .p2_y(p2_y),
         .ball_x(ball_x[9:0]),
         .ball_y(ball_y[9:0]),
         .p1_score(p1_score),
@@ -242,30 +242,30 @@ module pong_top (
         .blue(VGA_B)
     );
 
-    function automatic [9:0] move_paddle(input [9:0] x, input logic left, input logic right);
-        if (left && !right) begin
-            if (x <= PADDLE_SPEED) begin
+    function automatic [9:0] move_paddle(input [9:0] y, input logic up, input logic down);
+        if (up && !down) begin
+            if (y <= PADDLE_SPEED) begin
                 move_paddle = 10'd0;
             end else begin
-                move_paddle = x - PADDLE_SPEED;
+                move_paddle = y - PADDLE_SPEED;
             end
-        end else if (right && !left) begin
-            if (x >= H_VISIBLE - PADDLE_W - PADDLE_SPEED) begin
-                move_paddle = H_VISIBLE - PADDLE_W;
+        end else if (down && !up) begin
+            if (y >= V_VISIBLE - PADDLE_LENGTH - PADDLE_SPEED) begin
+                move_paddle = V_VISIBLE - PADDLE_LENGTH;
             end else begin
-                move_paddle = x + PADDLE_SPEED;
+                move_paddle = y + PADDLE_SPEED;
             end
         end else begin
-            move_paddle = x;
+            move_paddle = y;
         end
     endfunction
 
-    function automatic signed [4:0] paddle_angle(input signed [11:0] ball_center, input [9:0] paddle_x);
-        if (ball_center < paddle_x + (PADDLE_W / 3)) begin
+    function automatic signed [4:0] paddle_angle(input signed [11:0] ball_center, input [9:0] paddle_y);
+        if (ball_center < paddle_y + (PADDLE_LENGTH / 3)) begin
             paddle_angle = -BALL_SPEED;
-        end else if (ball_center > paddle_x + ((2 * PADDLE_W) / 3)) begin
+        end else if (ball_center > paddle_y + ((2 * PADDLE_LENGTH) / 3)) begin
             paddle_angle = BALL_SPEED;
-        end else if (ball_center < paddle_x + (PADDLE_W / 2)) begin
+        end else if (ball_center < paddle_y + (PADDLE_LENGTH / 2)) begin
             paddle_angle = -(BALL_SPEED / 2);
         end else begin
             paddle_angle = BALL_SPEED / 2;
@@ -324,8 +324,8 @@ module pong_renderer (
     input  logic [9:0] pixel_y,
     input  logic       active_video,
     input  logic [1:0] screen,
-    input  logic [9:0] p1_x,
-    input  logic [9:0] p2_x,
+    input  logic [9:0] p1_y,
+    input  logic [9:0] p2_y,
     input  logic [9:0] ball_x,
     input  logic [9:0] ball_y,
     input  logic [3:0] p1_score,
@@ -336,10 +336,11 @@ module pong_renderer (
     output logic [3:0] blue
 );
     localparam int BALL_SIZE = 10;
-    localparam int PADDLE_W = 96;
-    localparam int PADDLE_H = 12;
-    localparam int P2_Y = 24;
-    localparam int P1_Y = 444;
+    localparam int H_VISIBLE = 640;
+    localparam int PADDLE_LENGTH = 96;
+    localparam int PADDLE_THICKNESS = 12;
+    localparam int P1_X = 24;
+    localparam int P2_X = H_VISIBLE - P1_X - PADDLE_THICKNESS;
 
     logic ball_on;
     logic p1_on;
@@ -358,21 +359,21 @@ module pong_renderer (
                   (pixel_x >= ball_x) && (pixel_x < ball_x + BALL_SIZE) &&
                   (pixel_y >= ball_y) && (pixel_y < ball_y + BALL_SIZE);
         p1_on = active_video &&
-                (pixel_x >= p1_x) && (pixel_x < p1_x + PADDLE_W) &&
-                (pixel_y >= P1_Y) && (pixel_y < P1_Y + PADDLE_H);
+                (pixel_x >= P1_X) && (pixel_x < P1_X + PADDLE_THICKNESS) &&
+                (pixel_y >= p1_y) && (pixel_y < p1_y + PADDLE_LENGTH);
         p2_on = active_video &&
-                (pixel_x >= p2_x) && (pixel_x < p2_x + PADDLE_W) &&
-                (pixel_y >= P2_Y) && (pixel_y < P2_Y + PADDLE_H);
+                (pixel_x >= P2_X) && (pixel_x < P2_X + PADDLE_THICKNESS) &&
+                (pixel_y >= p2_y) && (pixel_y < p2_y + PADDLE_LENGTH);
         center_line_on = active_video &&
-                         (pixel_y >= 238) && (pixel_y < 242) &&
-                         (((pixel_x / 24) % 2) == 0);
+                         (pixel_x >= 318) && (pixel_x < 322) &&
+                         (((pixel_y / 24) % 2) == 0);
         start_title_on = text_pixel(pixel_x, pixel_y, 224, 96, 3, 4, 0, p1_score, p2_score, winner);
         start_hint_on = text_pixel(pixel_x, pixel_y, 224, 224, 2, 8, 1, p1_score, p2_score, winner);
         over_title_on = text_pixel(pixel_x, pixel_y, 104, 104, 3, 9, 2, p1_score, p2_score, winner);
         over_winner_on = text_pixel(pixel_x, pixel_y, 164, 224, 2, 13, 3, p1_score, p2_score, winner);
         over_hint_on = text_pixel(pixel_x, pixel_y, 224, 336, 2, 8, 6, p1_score, p2_score, winner);
-        p1_score_on = text_pixel(pixel_x, pixel_y, 24, 392, 2, 5, 4, p1_score, p2_score, winner);
-        p2_score_on = text_pixel(pixel_x, pixel_y, 24, 64, 2, 5, 5, p1_score, p2_score, winner);
+        p1_score_on = text_pixel(pixel_x, pixel_y, 200, 64, 2, 5, 4, p1_score, p2_score, winner);
+        p2_score_on = text_pixel(pixel_x, pixel_y, 392, 64, 2, 5, 5, p1_score, p2_score, winner);
 
         red = 4'h0;
         green = 4'h0;
